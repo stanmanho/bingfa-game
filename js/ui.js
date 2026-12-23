@@ -133,17 +133,21 @@
     $('modal-card').innerHTML = `
       <h2>廟算 · ${esc(sc.name)}</h2>
       <p class="muted">開戰前先把勝算算清楚，算得多的贏（孫子兵法·始計篇）。先把下面五件事看一遍。地圖編號 ${st.seed}</p>
-      <p>${esc(sc.brief)}<br><span class="muted">${esc(sc.lesson)}（${esc(sc.ref)}）</span></p>
+      <p>${esc(sc.brief)}</p>
+      ${missionsHTML(false)}
+      <p class="muted">光是贏只拿得到 B。要拿 A、S，得用上面的招式贏——這就是在練兵法。</p>
+      <details class="five-wrap"><summary>看敵情、天氣、地形（五事，想看再點開）</summary>
+      <p class="muted">${esc(sc.lesson)}（${esc(sc.ref)}）</p>
       <table class="five">
         <tr><th>道</th><td>兩軍軍心各 100。我軍 ${mine.length} 部，敵軍約 ${estimate(foes.length, rng)} 部。${extra}</td></tr>
         <tr><th>天</th><td>${wx}<br><span class="muted">燥、風利火攻（像大家在怕的日子，適合出手）；雨天弓弱騎慢；霧天好埋伏。</span></td></tr>
         <tr><th>地</th><td>${esc(river)}。我方半邊險地 ${rough(half(0))} 格、敵方 ${rough(half(1))} 格。<span class="muted">金色虛線六角＝要地。</span></td></tr>
         <tr><th>將</th><td>${gens}<br>${foeGen}</td></tr>
         <tr><th>法</th><td>我軍：${esc(myComp)}<br>敵軍（斥候估計）：${esc(foeComp)}</td></tr>
-      </table>
+      </table></details>
       <h3>選軍備（會重排我軍，地圖不變）</h3>
       <div class="pkg-row">${BF.PACKAGES.map(p => `<button class="pick ${cfg.pkg === p.id ? 'sel' : ''}" data-pkg="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.desc)}</span></button>`).join('')}</div>
-      <h3>選 ${pick} 條錦囊妙計 <small>（已選 ${cfg.cards.length}/${pick}）</small></h3>
+      <h3>選 ${pick} 條錦囊妙計 <small>（已選 ${cfg.cards.length}/${pick}）</small> <button class="btn small" id="plan-auto">幫我選</button></h3>
       <div class="card-pick">${offered.map(id => { const C = BF.CARDS[id]; return `<button class="pick ${cfg.cards.includes(id) ? 'sel' : ''}" data-card="${id}"><b>${esc(C.name)}</b>${C.no ? `<small>　三十六計第${C.no}計</small>` : ''}<span>${esc(C.effect)}</span></button>`; }).join('')}</div>
       <div class="actions">
         <button class="btn" id="plan-back">回到設定</button>
@@ -153,6 +157,7 @@
     $('modal').classList.remove('hidden');
   }
   $('modal-card').addEventListener('click', e => {
+    if (e.target.id === 'plan-auto') { cfg.cards = BF.shuffle(BF.mulberry32(Date.now() >>> 0), offered.slice()).slice(0, BF.DIFFICULTY[st.diff].pick); openPlan(); return; }
     const p = e.target.closest('[data-pkg]');
     if (p) { cfg.pkg = p.dataset.pkg; buildBattle(); offerCards(); renderAll(); openPlan(); return; }
     const c = e.target.closest('[data-card]');
@@ -199,18 +204,30 @@
   function toast(title, quote, src, bad, codexId, isNew) {
     const el = document.createElement('div');
     el.className = 'toast' + (bad ? ' bad' : '');
-    el.innerHTML = `<b>${bad ? '忌 · ' : '妙 · '}${esc(title)}</b>${isNew ? ' <small>【兵書閣新收錄】</small>' : ''}<q>${esc(quote)}</q><small>${esc(src)}　點我看全文</small>`;
+    el.innerHTML = `<b>${bad ? '忌 · ' : '妙招 · '}${esc(title)}</b>${isNew ? ' <small>【兵書閣新收錄】</small>' : ''}<q>${esc(quote)}</q><small>${esc(src)}　點我看全文</small>`;
     el.addEventListener('click', () => { el.remove(); openEntry(codexId); });
     const box = $('toasts'); box.prepend(el);
     while (box.children.length > 3) box.lastChild.remove();
-    setTimeout(() => el.remove(), 5200);
+    setTimeout(() => el.remove(), 8000);
   }
   function firstSentence(t) { const m = t.match(/^[^。！？；]*[。！？；]/); return (m ? m[0] : t).slice(0, 48); }
   BF.onEvent = function (s, id, E) {
     if (s !== st) return;
     const C = BF.CODEX[E.codex];
     const isNew = unlock(E.codex);
-    if (C) toast(E.msg, firstSentence(C.plain), C.src, !E.good, E.codex, isNew);
+    ui.toasted = ui.toasted || {};
+    if (ui.toasted[id]) return; ui.toasted[id] = 1;
+    if (C) toast(E.name || C.title, E.msg, '兵法：' + C.title + '（' + C.src + '）', !E.good, E.codex, isNew);
+  };
+  BF.onMission = function (s, m) {
+    if (s !== st) return;
+    const M = (m.kind === 'do' ? BF.MISSIONS : BF.AVOIDS)[m.id];
+    const el = document.createElement('div');
+    el.className = 'toast mission' + (m.failed ? ' bad' : '');
+    el.innerHTML = m.failed ? `<b>軍令失敗</b><q>${esc(M.todo)}</q><small>${esc(BF.EVENTS[m.id].msg)}</small>` : `<b>軍令完成！（${st.missions.filter(x => x.kind === 'do' && x.done).length}/2）</b><q>${esc(M.todo)}</q><small>${esc(BF.EVENTS[m.id].msg)}</small>`;
+    const box = $('toasts'); box.prepend(el);
+    setTimeout(() => el.remove(), 9000);
+    renderObjective();
   };
   BF.onCard = function (s, id) { if (s !== st) return; const C = BF.CARDS[id]; const isNew = unlock(C.codex); const X = BF.CODEX[C.codex]; if (X) toast('用計：' + C.name, firstSentence(X.plain), X.src, false, C.codex, isNew); };
   BF.onLog = function (s, text, kind) {
@@ -287,7 +304,18 @@
     if (sc === 'raid') { const t = st.tiles[st.wuchao]; s = `<b>劫糧</b>：烏巢${t.featHidden ? '位置不明（敵後方、不靠大路）' : t.owner === 0 ? '已被我軍奪下！' : t.feat ? '已找到！' : '已焚毀！'}。奪烏巢可重挫敵軍心並斷其糧。`; }
     const ec = st.cards[1].filter(c => !c.used).length;
     if (st.diff >= 2) s += `<br>敵將手上還有 ${ec} 條計策。`;
+    s += missionsHTML(true);
     $('objective').innerHTML = s;
+  }
+  function missionsHTML(compact) {
+    if (!st.missions) return '';
+    const row = m => {
+      const M = (m.kind === 'do' ? BF.MISSIONS : BF.AVOIDS)[m.id];
+      const mark = m.kind === 'do' ? (m.done ? '✔' : '☐') : (m.failed ? '✘' : (st.result ? '✔' : '…'));
+      const cls = m.kind === 'do' ? (m.done ? 'ok' : '') : (m.failed ? 'fail' : st.result ? 'ok' : '');
+      return `<li class="${cls}"><i>${mark}</i><span>${m.kind === 'avoid' ? '<b>別犯：</b>' : ''}${esc(M.todo)}${m.turn ? `<small>（第 ${m.turn} 回合）</small>` : ''}${!compact && m.kind === 'do' ? `<small class="muted">　這招叫「${esc(BF.EVENTS[m.id].name)}」，出自${esc(BF.CODEX[BF.EVENTS[m.id].codex].src)}</small>` : ''}</span></li>`;
+    };
+    return `<div class="missions"><div class="mh">本場軍令 <small>完成越多，評等越高</small></div><ul>${st.missions.map(row).join('')}</ul></div>`;
   }
   function unitInfoHTML(u) {
     const me = u.side === 0;
@@ -584,10 +612,29 @@
   function startTurnUI() {
     banner(`第 ${st.turn} 回合 ${BF.WEATHER[BF.weatherNow(st)].icon}`);
     const tips = computeTips();
+    const todo = (st.missions || []).find(m => m.kind === 'do' && !m.done);
+    if (todo && st.turn % 2 === 1) tips.unshift(['軍令', BF.MISSIONS[todo.id].todo]);
     advisor(tips.length ? tips : [['軍師', '敵情未變。按兵不動也是一種選擇——但想清楚為什麼。']]);
+    if (st.turn === 1 && !save.settings.seenIntro) showIntro();
     for (const u of st.units) if (u.side === 1 && u.str > 0 && BF.canSee(st, 0, u)) ui.ghosts[u.id] = { i: u.i, type: u.type, turn: st.turn, str: u.str };
     if (ui.showThreat) ui.threat = BF.AI.threatMap(st, 0, visibleFoes());
     renderAll();
+  }
+  function showIntro() {
+    save.settings.seenIntro = true; persist();
+    modalDismissable = true;
+    $('modal-card').innerHTML = `<h2>三步上手</h2>
+      <ol class="intro">
+        <li><b>點自己的紅色部隊</b>：亮起來的格子是它能走的地方。</li>
+        <li><b>把滑鼠移到藍色敵軍上</b>：右邊會出現一盞燈。<b style="color:#9ed67c">綠燈</b>才打，<b style="color:#f08a7c">紅燈</b>先別打。點一下敵人就會走過去打。</li>
+        <li><b>全部動完，按右上「結束回合」</b>，換敵人動。</li>
+      </ol>
+      <p>其他的都先不用管。只要記得兩件事：</p>
+      <p class="big">① 看右邊的<b>「本場軍令」</b>，試著做到。<br>② <b>等綠燈再出手</b>。</p>
+      <p class="muted">光是硬打通常會輸——敵人比你多。站上高地、躲進森林、從兩邊夾、斷他的糧，才打得贏。</p>
+      <div class="actions"><button class="btn primary" id="intro-ok">知道了，開打</button></div>`;
+    $('modal').classList.remove('hidden');
+    $('intro-ok').onclick = () => { modalDismissable = false; closeModal(); };
   }
   function computeTips() {
     const out = []; const H = hintsOn();
@@ -748,7 +795,7 @@
     const wins = r.winner === 0 ? '勝' : r.winner === 1 ? '敗' : '平';
     const lessonsUsed = [keyId].concat(good2 ? [BF.EVENTS[good2].codex] : []);
     st._lessons = lessonsUsed;
-    const evRow = (id, bad) => `<button class="ev ${bad ? 'bad' : ''}" data-entry="${BF.EVENTS[id].codex}"><span class="n">×${counts[id]}</span><b>${bad ? '忌' : '妙'}　${esc(BF.EVENTS[id].msg)}</b><br><small>${esc(BF.CODEX[BF.EVENTS[id].codex].title)} · ${esc(BF.CODEX[BF.EVENTS[id].codex].src)}</small></button>`;
+    const evRow = (id, bad) => `<button class="ev ${bad ? 'bad' : ''}" data-entry="${BF.EVENTS[id].codex}"><span class="n">×${counts[id]}</span><b>${bad ? '忌' : '妙'}　${esc(BF.EVENTS[id].name)}</b>　${esc(BF.EVENTS[id].msg)}<br><small>兵法：${esc(BF.CODEX[BF.EVENTS[id].codex].title)} · ${esc(BF.CODEX[BF.EVENTS[id].codex].src)}</small></button>`;
     $('debrief').innerHTML = `
       <div class="result-head"><div class="grade">${grade}</div>
         <div><h2>${wins}　${esc(r.reason)}</h2><p class="muted">${esc(scName)} · ${esc(D.name)} · 第 ${r.turn} 回合 · 地圖 ${st.seed} · 敵將 ${esc(st.enemyGen.name)}（${st.enemyGen.persona}・五危「${st.enemyGen.weakness}」）</p></div></div>
@@ -762,6 +809,8 @@
         <div><b>${goods.length}</b><span>妙</span></div>
         <div><b>${bads.length}</b><span>忌</span></div>
       </div>
+      <h3>你這場怎麼打的</h3>
+      <div class="lesson">${verdictHTML()}${missionsHTML(false)}</div>
       ${disciplineHTML()}
       <h3>這一場的關鍵一課</h3>
       <div class="lesson">${entryHTML(keyId, false)}</div>
@@ -784,14 +833,25 @@
       </div>`;
     st._quiz = quiz;
   }
+  function verdictHTML() {
+    const r = st.result, n = BF.missionsDone(st), dos = st.missions.filter(m => m.kind === 'do' && m.done).length;
+    const avoid = st.missions.find(m => m.kind === 'avoid');
+    let t;
+    if (r.winner === 0 && dos === 0) t = '你贏了，但兩道「去做」的軍令一條都沒完成——這是硬碰硬、拚人數的贏法。孫子說最好的仗是「先讓自己站在贏的位置，再開打」，不是打到對方先倒。下次試著用一招贏：高地、夾擊、斷糧、伏兵。';
+    else if (r.winner === 0 && dos === 1) t = '你贏了，也用上了一招。再多用一招，就是用腦袋贏、不是用人數贏。';
+    else if (r.winner === 0) t = '你用招式贏的——這才是兵法的贏法：先讓自己站在贏的位置，再開打。';
+    else if (dos >= 1) t = `仗輸了，但你用出了 ${dos} 招。招式對了，輸的通常是「時機」或「人數」——看下面的出手紀律。`;
+    else t = '仗輸了，也還沒用出招式。先別急著打：看清楚地形，找一個高地或森林站好，等敵人過來。';
+    if (avoid && avoid.failed) t += `「別犯」那條沒守住（第 ${avoid.turn} 回合）：${BF.EVENTS[avoid.id].msg}`;
+    return `<p><b>${esc(t)}</b></p>`;
+  }
   function disciplineHTML() {
     const L = st.stats.lamps || { green: 0, yellow: 0, red: 0 };
     const tot = L.green + L.yellow + L.red;
     const missed = st.stats.missed || 0;
     const pct = tot ? Math.round(L.green / tot * 100) : 0;
     const fireGood = st.events.filter(e => e.id === 'weather_use').length, fireBad = st.events.filter(e => e.id === 'no_plan_fire').length;
-    let score = tot ? Math.round(pct - L.red * 8 - missed * 4) : 0;
-    score = Math.max(0, Math.min(100, score));
+    const score = BF.discipline(st);
     const tips = [];
     if (L.red) tips.push(`沒亮燈硬上 ${L.red} 次（第 ${[...new Set(st.stats.redTurns || [])].join('、')} 回合）——就像標價還沒跌到你的線就買。`);
     if (missed) tips.push(`燈亮卻沒出手 ${missed} 次（第 ${[...new Set(st.stats.missedTurns || [])].join('、')} 回合）——就像燈亮了卻猶豫沒買滿。有時是對的（怕被反包），但要說得出理由。`);

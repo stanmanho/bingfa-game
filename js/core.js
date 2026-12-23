@@ -233,6 +233,17 @@
   }
 
   // opts: { seed, scenario, diff, pkg, cards:[ids] }
+  function pickMissions(st) {
+    const mr = mulberry32((st.seed ^ 0x2545f491) >>> 0);
+    const hasCav = st.units.some(u => u.side === 0 && u.type === 'cav');
+    const ok = m => !m.need || (m.need === 'river' ? !!st.riverDir : m.need === 'cav' ? hasCav : st.scenario === m.need);
+    const dos = shuffle(mr, Object.keys(BF.MISSIONS).filter(k => ok(BF.MISSIONS[k]) && !(k === 'seize_grain' && st.diff >= 3)));
+    const avs = shuffle(mr, Object.keys(BF.AVOIDS).filter(k => ok(BF.AVOIDS[k]) && (BF.AVOIDS[k].minDiff || 0) <= st.diff));
+    st.missions = [dos[0], dos[1]].map(id => ({ id, kind: 'do', done: false, turn: 0 }))
+      .concat([{ id: avs[0], kind: 'avoid', done: true, failed: false, turn: 0 }]);
+  }
+  BF.missionsDone = st => (st.missions || []).filter(m => m.done && !m.failed).length;
+
   BF.newBattle = function (opts) {
     const seed = opts.seed >>> 0;
     const rng = mulberry32(seed);
@@ -259,6 +270,7 @@
       if (setupScenario(st, opts)) break;
     }
     genWeather(st);
+    pickMissions(st);
     // 敵將
     const used = new Set(st.units.filter(u => u.general).map(u => u.general.name));
     const commander = st.units.find(u => u.side === 1 && u.general && u.general.commander);
@@ -652,6 +664,11 @@
     const E = BF.EVENTS[id]; if (!E) return;
     const key = id + '@' + st.turn;
     st.events.push({ id, turn: st.turn, extra: extra || '' });
+    for (const m of st.missions || []) {
+      if (m.id !== id) continue;
+      if (m.kind === 'do' && !m.done) { m.done = true; m.turn = st.turn; if (BF.onMission) BF.onMission(st, m); }
+      if (m.kind === 'avoid' && !m.failed) { m.failed = true; m.done = false; m.turn = st.turn; if (BF.onMission) BF.onMission(st, m); }
+    }
     if (st.evTurn[key]) return; st.evTurn[key] = 1;
     if (BF.onEvent) BF.onEvent(st, id, E, extra);
   }
@@ -965,7 +982,7 @@
       st.stats.lamps = st.stats.lamps || { green: 0, yellow: 0, red: 0 };
       st.stats.lamps[lamp]++;
       if (lamp === 'red') (st.stats.redTurns = st.stats.redTurns || []).push(st.turn);
-      if (f.ratio < 0.7) { st.stats.badOdds++; ev(st, 'bad_odds'); if (st.deadThisTurn.length && st.lastLossTurn === st.turn) ev(st, 'revenge'); }
+      if (BF.lamp(f, def) === 'red') { st.stats.badOdds++; ev(st, 'bad_odds'); if (st.deadThisTurn.length && st.lastLossTurn === st.turn) ev(st, 'revenge'); }
       if (f.ratio >= 1.8) { st.stats.goodOdds++; if (st.stats.goodOdds === 4) ev(st, 'good_odds'); }
     } else st.stats.enemyAttacks++;
     // 常山之蛇
@@ -1457,17 +1474,22 @@
     if (st.stats.attacks >= 25 && st.stats.dealt < st.stats.taken) ev(st, 'warmonger');
   };
 
+  // 出手紀律分 0–100
+  BF.discipline = function (st) {
+    const L = st.stats.lamps || { green: 0, yellow: 0, red: 0 };
+    const tot = L.green + L.yellow + L.red;
+    if (!tot) return 0;
+    return Math.max(0, Math.min(100, Math.round(L.green / tot * 100 - L.red * 8 - (st.stats.missed || 0) * 4)));
+  };
   BF.grade = function (st) {
     const r = st.result; if (!r) return 'D';
     let s = 0;
-    if (r.winner === 0) s += 50; else if (r.winner === -1) s += 25;
-    s += Math.max(0, (st.will[0] - st.will[1]) * 0.25);
-    s += Math.max(0, (st.maxTurn - st.turn)) * 1.2;
-    const good = st.events.filter(e => BF.EVENTS[e.id] && BF.EVENTS[e.id].good).length;
-    const bad = st.events.filter(e => BF.EVENTS[e.id] && !BF.EVENTS[e.id].good).length;
-    s += Math.min(15, good * 0.8) - Math.min(15, bad * 1.2);
-    s += (st.stats.dealt - st.stats.taken) * 0.04;
-    s += (st.diff - 2) * 6;
+    if (r.winner === 0) s += 40; else if (r.winner === -1) s += 18;
+    s += BF.missionsDone(st) * 13;
+    s += BF.discipline(st) * 0.12;
+    s += Math.min(8, Math.max(0, (st.will[0] - st.will[1]) * 0.1));
+    if (r.winner === 0) s += Math.max(0, st.maxTurn - st.turn) * 0.5;
+    s += (st.diff - 2) * 5;
     if (s >= 85) return 'S'; if (s >= 70) return 'A'; if (s >= 55) return 'B'; if (s >= 40) return 'C'; return 'D';
   };
 })();

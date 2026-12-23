@@ -215,3 +215,20 @@ textarea { width: 100%; min-height: 150px; font: inherit; font-size: 16px; backg
 details.orig { margin-top: 10px; color: var(--muted); }
 details.orig summary { cursor: pointer; min-height: 32px; }
 details.orig p { font-size: 16px; color: #d8c9a8; }
+
+.missions { background: var(--panel2); border: 1px solid var(--gold, #c9a45c); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.missions .mh { color: var(--gold, #e0b85a); font-size: 16px; margin-bottom: 4px; }
+.missions .mh small { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.missions ul { list-style: none; margin: 0; padding: 0; }
+.missions li { display: flex; gap: 8px; padding: 4px 0; line-height: 1.45; }
+.missions li i { font-style: normal; width: 18px; flex: none; color: var(--muted); }
+.missions li.ok i { color: #9ed67c; } .missions li.ok span { color: #cfe8bd; }
+.missions li.fail i, .missions li.fail span { color: #f08a7c; }
+.missions li small { display: inline; margin-left: 4px; }
+.toast.mission { border-color: #9ed67c; } .toast.mission b { color: #9ed67c; font-size: 18px; }
+.toast.mission.bad b { color: #f08a7c; }
+details.five-wrap { margin: 8px 0; } details.five-wrap summary { cursor: pointer; color: var(--muted); min-height: 32px; }
+.btn.small { padding: 2px 10px; font-size: 13px; min-height: 0; vertical-align: middle; }
+
+ol.intro { font-size: 17px; line-height: 1.7; padding-left: 22px; } ol.intro li { margin-bottom: 6px; }
+p.big { font-size: 19px; line-height: 1.8; background: var(--panel2); border-radius: 8px; padding: 10px 14px; }
