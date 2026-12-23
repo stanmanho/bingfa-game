@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>運籌帷幄：兵法沙盤</title>
+<meta name="claude:search" content="回合制六角格戰略遊戲：扮演將軍，看地形、調動步槍弓騎斥候與輜重，截斷敵軍糧道，用三十六計與孫子兵法打一場約二十分鐘的仗。每局地圖、敵將性格與弱點都不同，戰後覆盤把兵法連到投資思考，並收錄兵書閣與心得錄。類似兵棋、戰棋、SLG。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+<script>window.__errors=[];addEventListener("error",e=>window.__errors.push(e.message+" @"+(e.filename||"").split("/").pop()+":"+e.lineno));</script>
+</head>
+<body>
+<div id="app">
+
+  <!-- 主選單 -->
+  <section id="scr-title" class="screen active">
+    <div class="title-wrap">
+      <div class="title-art" aria-hidden="true"><canvas id="title-cv"></canvas></div>
+      <div class="title-panel">
+        <h1>運籌帷幄</h1>
+        <p class="sub">兵法沙盤 · 一局二十分鐘的將軍課</p>
+        <p class="quote">「多算勝，少算不勝，而況於無算乎！」<span>——孫子兵法·始計篇</span></p>
+        <div class="menu">
+          <button class="btn primary" data-go="setup">出征</button>
+          <button class="btn" data-go="codex">兵書閣 <small id="codex-progress"></small></button>
+          <button class="btn" data-go="journal">心得錄 <small id="journal-count"></small></button>
+          <button class="btn" data-go="help">兵法須知（玩法）</button>
+        </div>
+        <div id="career" class="career"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 出征設定 -->
+  <section id="scr-setup" class="screen">
+    <div class="page">
+      <h2>點將出征</h2>
+      <h3>難度</h3>
+      <div id="diff-list" class="choice-row"></div>
+      <h3>戰役</h3>
+      <div id="scen-list" class="choice-row"></div>
+      <h3>地圖編號 <small>（空白＝隨機；同一個編號＝同一張圖，可以重打檢討）</small></h3>
+      <input id="seed-input" inputmode="numeric" placeholder="隨機" autocomplete="off">
+      <div class="actions">
+        <button class="btn" data-go="title">返回</button>
+        <button class="btn primary" id="btn-plan">入廟算</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 戰場 -->
+  <section id="scr-battle" class="screen">
+    <header id="topbar">
+      <div class="tb-turn"><b id="tb-turn">布陣</b><span id="tb-scen"></span></div>
+      <div class="tb-weather" id="tb-weather"></div>
+      <div class="tb-will">
+        <div class="will"><span>我軍軍心</span><div class="bar"><i id="will0"></i></div><b id="will0n"></b></div>
+        <div class="will foe"><span>敵軍軍心</span><div class="bar"><i id="will1"></i></div><b id="will1n"></b></div>
+      </div>
+      <div class="tb-btns">
+        <button class="btn sm toggle" id="btn-supply" title="補給線（S）">補給線</button>
+        <button class="btn sm toggle" id="btn-threat" title="敵軍威脅範圍（T）">威脅</button>
+        <button class="btn sm" id="btn-undo" title="撤回上一步移動（Z）">撤回</button>
+        <button class="btn sm" id="btn-menu">選單</button>
+        <button class="btn primary" id="btn-end">結束回合</button>
+      </div>
+    </header>
+    <div id="main">
+      <div id="map-wrap"><canvas id="map"></canvas><div id="banner"></div></div>
+      <aside id="side">
+        <div id="objective" class="box"></div>
+        <div id="info" class="box"></div>
+        <div id="forecast" class="box hidden"></div>
+        <div id="cards" class="box"></div>
+        <div id="advisor" class="box"></div>
+        <div id="log" class="box"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 戰後覆盤 -->
+  <section id="scr-debrief" class="screen"><div class="page" id="debrief"></div></section>
+
+  <!-- 兵書閣 -->
+  <section id="scr-codex" class="screen">
+    <div class="page">
+      <h2>兵書閣</h2>
+      <p class="muted">在戰場上用過、做對或犯過的兵法，才會在這裡解鎖。沒解鎖的條目寫著怎麼觸發——去戰場上找它。</p>
+      <div class="tabs" id="codex-tabs"></div>
+      <div id="codex-grid" class="codex-grid"></div>
+      <div class="actions"><button class="btn" data-go="title">返回</button></div>
+    </div>
+  </section>
+
+  <!-- 心得錄 -->
+  <section id="scr-journal" class="screen">
+    <div class="page">
+      <h2>心得錄</h2>
+      <p class="muted">每場覆盤寫下的心得都在這裡（只存在這台裝置的瀏覽器）。按「複製全部」貼進你的筆記。</p>
+      <div class="actions left"><button class="btn" id="btn-copy-journal">複製全部（Markdown）</button><button class="btn" id="btn-dl-journal">下載 .md</button><span id="copy-msg" class="muted"></span></div>
+      <div id="journal-list"></div>
+      <div class="actions"><button class="btn" data-go="title">返回</button></div>
+    </div>
+  </section>
+
+  <!-- 說明 -->
+  <section id="scr-help" class="screen">
+    <div class="page help" id="help"></div>
+  </section>
+
+  <div id="toasts"></div>
+  <div id="modal" class="modal hidden"><div class="modal-card" id="modal-card"></div></div>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/ai.js"></script>
+<script src="../js/render.js"></script>
+<script src="../js/ui.js"></script>
+<script src="autotest.js"></script>
+</body>
+</html>
