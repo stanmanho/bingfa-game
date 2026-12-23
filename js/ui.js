@@ -219,6 +219,13 @@
     if (ui.toasted[id]) return; ui.toasted[id] = 1;
     if (C) toast(E.name || C.title, E.msg, '兵法：' + C.title + '（' + C.src + '）', !E.good, E.codex, isNew);
   };
+  BF.onBreach = function (s, def) {
+    if (s !== st) return;
+    const el = document.createElement('div');
+    el.className = 'toast' + (def === 0 ? ' bad' : ' mission');
+    el.innerHTML = def === 0 ? '<b>大營告急！</b><q>敵軍衝進你的大營了。這回合把他打退、打潰或打掉，不然下回合大營就丟了。</q><small>後方空虛，是兵家大忌。</small>' : '<b>衝進敵營！</b><q>守住這一格撐過敵人的回合，就攻破了。敵人一定會回來搶。</q><small>出其不意，攻其無備。</small>';
+    $('toasts').prepend(el); setTimeout(() => el.remove(), 10000);
+  };
   BF.onMission = function (s, m) {
     if (s !== st) return;
     const M = (m.kind === 'do' ? BF.MISSIONS : BF.AVOIDS)[m.id];
@@ -298,7 +305,7 @@
   }
   function renderObjective() {
     const sc = st.scenario; let s = '';
-    if (sc === 'field') s = `<b>會戰</b>：奪敵營或打崩敵軍心。時限到比「軍心＋要地×10」。要地：我 ${BF.objectivesHeld(st, 0)}・敵 ${BF.objectivesHeld(st, 1)}`;
+    if (sc === 'field') s = `<b>會戰</b>：衝進敵營並守住一回合、或打崩敵軍心。時限到比「軍心＋要地×10」。要地：我 ${BF.objectivesHeld(st, 0)}・敵 ${BF.objectivesHeld(st, 1)}`;
     if (sc === 'siege') s = `<b>攻城</b>：第 ${st.maxTurn} 回合前攻下城池（站進去即破）。${st.relief && !st.relief.arrived ? `敵援軍約第 ${st.relief.turn} 回合到。` : '敵援軍已到。'}`;
     if (sc === 'pass') s = `<b>守關</b>：守住關寨到第 ${st.maxTurn} 回合結束，或打崩敵軍心。敵人沿大路的糧倉是他的命門。`;
     if (sc === 'raid') { const t = st.tiles[st.wuchao]; s = `<b>劫糧</b>：烏巢${t.featHidden ? '位置不明（敵後方、不靠大路）' : t.owner === 0 ? '已被我軍奪下！' : t.feat ? '已找到！' : '已焚毀！'}。奪烏巢可重挫敵軍心並斷其糧。`; }
@@ -615,13 +622,13 @@
     const todo = (st.missions || []).find(m => m.kind === 'do' && !m.done);
     if (todo && st.turn % 2 === 1) tips.unshift(['軍令', BF.MISSIONS[todo.id].todo]);
     advisor(tips.length ? tips : [['軍師', '敵情未變。按兵不動也是一種選擇——但想清楚為什麼。']]);
-    if (st.turn === 1 && !save.settings.seenIntro) showIntro();
+    if (st.turn === 1 && !save.settings.seenIntro2) showIntro();
     for (const u of st.units) if (u.side === 1 && u.str > 0 && BF.canSee(st, 0, u)) ui.ghosts[u.id] = { i: u.i, type: u.type, turn: st.turn, str: u.str };
     if (ui.showThreat) ui.threat = BF.AI.threatMap(st, 0, visibleFoes());
     renderAll();
   }
   function showIntro() {
-    save.settings.seenIntro = true; persist();
+    save.settings.seenIntro2 = true; persist();
     modalDismissable = true;
     $('modal-card').innerHTML = `<h2>三步上手</h2>
       <ol class="intro">
@@ -631,7 +638,7 @@
       </ol>
       <p>其他的都先不用管。只要記得兩件事：</p>
       <p class="big">① 看右邊的<b>「本場軍令」</b>，試著做到。<br>② <b>等綠燈再出手</b>。</p>
-      <p class="muted">光是硬打通常會輸——敵人比你多。站上高地、躲進森林、從兩邊夾、斷他的糧，才打得贏。</p>
+      <p class="muted">規則很簡單：<b>誰先動手不佔便宜，佔便宜的是站對位置的人。</b>正面打一樣的部隊是紅燈；敵人站在森林、山丘上，打下去更虧。要變綠燈，就得從兩三面一起夾、站上高地、偷襲、或先斷他的糧讓他變弱。敵人比你多，硬打一定輸。<br>敵將個性也不同：「猛」的會衝過來，你就守好地形等他撞；「穩」的會守著要地不動，你就得繞、斷糧、放火。</p>
       <div class="actions"><button class="btn primary" id="intro-ok">知道了，開打</button></div>`;
     $('modal').classList.remove('hidden');
     $('intro-ok').onclick = () => { modalDismissable = false; closeModal(); };

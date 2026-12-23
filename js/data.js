@@ -6,9 +6,9 @@
   // cost: 步兵基本移動消耗；def: 守方加成；elev: 高度；hide: 是否可藏兵
   BF.TERRAIN = {
     plain:    { name: '平原', cost: 1, def: 0,     elev: 0, hide: false, color: '#d8c99b' },
-    forest:   { name: '森林', cost: 2, def: 0.25,  elev: 0, hide: true,  color: '#6f8a55' },
-    hill:     { name: '丘陵', cost: 2, def: 0.25,  elev: 1, hide: false, color: '#bfa46f' },
-    mountain: { name: '山地', cost: 3, def: 0.5,   elev: 2, hide: false, color: '#8c7b68' },
+    forest:   { name: '森林', cost: 2, def: 0.35,  elev: 0, hide: true,  color: '#6f8a55' },
+    hill:     { name: '丘陵', cost: 2, def: 0.3,   elev: 1, hide: false, color: '#bfa46f' },
+    mountain: { name: '山地', cost: 3, def: 0.6,   elev: 2, hide: false, color: '#8c7b68' },
     swamp:    { name: '沼澤', cost: 3, def: -0.1,  elev: 0, hide: true,  color: '#7f9174' },
     river:    { name: '河流', cost: 3, def: -0.35, elev: 0, hide: false, color: '#6d9fb8' },
     burnt:    { name: '焦土', cost: 1, def: 0,     elev: 0, hide: false, color: '#8a7a68' },
@@ -571,16 +571,13 @@
     ambush:       { todo: '把部隊藏進森林或沼澤（敵人看不到），等敵人走近再打他。' },
     half_cross:   { todo: '敵人站在河裡（沒走橋）的時候打他。', need: 'river' },
     cut_supply:   { todo: '讓一支敵軍斷糧：擋在他和他的大營、糧倉、輜重之間（點「補給線」看敵人的糧路）。' },
-    kill_general: { todo: '打倒一支帶「將」字的敵軍。' },
-    strike_routed:{ todo: '追打一支正在潰退的敵軍。' },
     trap_kill:    { todo: '把一支敵軍四周堵死（用部隊、山、河），再把它打掉。' },
     charge:       { todo: '騎兵在平地直衝 3 格以上再撞敵人（別撞槍兵）。', need: 'cav' },
     zhengqi:      { todo: '先讓步兵或槍兵貼住一支敵軍，再派騎兵打同一支。', need: 'cav' },
-    weak_target:  { todo: '挑一支落單的敵軍（他旁邊 2 格內沒有友軍）或他的輜重打。' },
     rest_strike:  { todo: '讓一支部隊原地不動一回合，再打一支剛跑了一大段路（疲憊）的敵軍。' },
     scout_first:  { todo: '還沒交手前，先派斥候靠近敵主帥，看清楚他是誰。' },
-    seize_grain:  { todo: '搶下一座敵方的糧倉或村莊。' },
     lure_city:    { todo: '把守軍引出城，3 回合內趁城空搶進去。', need: 'siege' },
+    gap_rout:     { todo: '圍住一支敵軍時故意留一個缺口，把他打到從缺口潰逃。' },
   };
   BF.AVOIDS = {
     no_supply:    { todo: '整場不讓任何一支我軍斷糧。' },

@@ -101,7 +101,8 @@
     const sc = st.scenario;
     if (sc === 'siege') posture = 'defend';
     else if (sc === 'pass') posture = 'attack';
-    else if (gen.persona === '穩' && ratio < 1.35 && st.turn < st.maxTurn - 5) posture = 'defend';
+    else if (gen.persona === '穩' && st.turn < st.maxTurn - 4 && ratio < 2.2) posture = 'defend';
+    else if (gen.persona === '詭' && st.turn < 7 && ratio < 2) posture = 'defend';
     else if (ratio < 0.75 && gen.weakness !== '必死') posture = 'defend';
     // 時間快到、比分落後就硬攻
     if (side === 0) posture = sc === 'pass' ? 'defend' : 'attack';
@@ -118,6 +119,11 @@
       for (const t of st.tiles) if (dist(st, t.i, st.bases[1 - side]) <= 2) ctx.noEnter[t.i] = 1;
     }
     assignRoles(st, ctx, mine);
+    // 測試用：模擬「一路往前推、見敵就打」的玩家
+    if (BF.AI.pushSide === side) {
+      ctx.aggr = 1.6; ctx.risk = 0.25; ctx.posture = 'attack';
+      for (const u of mine) if (u.type !== 'wagon') { ctx.roles[u.id] = 'main'; ctx.goals[u.id] = [st.bases[1 - side]]; }
+    }
     useCards(st, ctx, mine);
     return ctx;
   };
@@ -151,6 +157,15 @@
     let anchor = null;
     if (sc === 'siege' && side === 1) anchor = st.bases[side];
     else if (sc === 'pass' && side === 0) anchor = st.bases[side];
+    else if (ctx.posture === 'defend' && sc === 'field') {
+      // 會戰：守在要地附近（我方這一側）地形最好的地方，逼對方來攻
+      const objs = st.tiles.filter(t => t.obj).map(t => t.i);
+      const cand = st.tiles.filter(t => BF.passableFor('inf', t) && !BF.isRiver(t) && objs.some(o => dist(st, o, t.i) <= 2) &&
+        dist(st, t.i, st.bases[side]) <= dist(st, t.i, st.bases[enemy]) + 1);
+      const score = t => BF.terrainDef(st, t.i) + BF.TERRAIN[t.t].elev * 0.25 + (t.obj ? 0.3 : 0) + (gen.persona === '詭' && t.t === 'forest' ? 0.3 : 0);
+      cand.sort((a, b) => score(b) - score(a));
+      anchor = cand.length ? cand[0].i : st.bases[side];
+    }
     else if (ctx.posture === 'defend') {
       // 自營與敵營之間、離自營 3~5 格、地形最好的一格
       const cand = st.tiles.filter(t => {
@@ -182,6 +197,11 @@
       const holders = mine.filter(u => roles[u.id] === 'hold' && (u.type === 'inf' || u.type === 'spear'));
       holders.sort((a, b) => dist(st, a.i, city) - dist(st, b.i, city));
       if (holders.length) roles[holders[0].id] = 'keep';
+    }
+    // 大營被衝進來：最近 3 部回防
+    if (st.baseBreach && st.baseBreach.def === side) {
+      const near = mine.filter(u => u.type !== 'wagon').sort((a, b) => dist(st, a.i, st.bases[side]) - dist(st, b.i, st.bases[side])).slice(0, 3);
+      for (const u of near) { roles[u.id] = 'recall'; goals[u.id] = [st.bases[side]]; }
     }
     // 圍魏救趙：玩家佯攻我營 → 最近 3 部回防
     if (BF.fxOn(st, 1 - side, 'weiwei')) {

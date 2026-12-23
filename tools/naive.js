@@ -105,7 +105,7 @@ for (let g = 0; g < N; g++) {
   BF.startBattle(st);
   let guard = 0;
   while (!st.result && guard++ < 100) {
-    if (st.side === 0) naiveTurn(st); else BF.AI.runTurn(st, 1);
+    if (st.side === 0) { if (mode === 'push') { BF.AI.pushSide = 0; BF.AI.runTurn(st, 0); BF.AI.pushSide = null; } else naiveTurn(st); } else BF.AI.runTurn(st, 1);
     if (st.result) break;
     BF.endSide(st);
   }

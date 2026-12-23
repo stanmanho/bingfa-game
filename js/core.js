@@ -237,7 +237,7 @@
     const mr = mulberry32((st.seed ^ 0x2545f491) >>> 0);
     const hasCav = st.units.some(u => u.side === 0 && u.type === 'cav');
     const ok = m => !m.need || (m.need === 'river' ? !!st.riverDir : m.need === 'cav' ? hasCav : st.scenario === m.need);
-    const dos = shuffle(mr, Object.keys(BF.MISSIONS).filter(k => ok(BF.MISSIONS[k]) && !(k === 'seize_grain' && st.diff >= 3)));
+    const dos = shuffle(mr, Object.keys(BF.MISSIONS).filter(k => ok(BF.MISSIONS[k])));
     const avs = shuffle(mr, Object.keys(BF.AVOIDS).filter(k => ok(BF.AVOIDS[k]) && (BF.AVOIDS[k].minDiff || 0) <= st.diff));
     st.missions = [dos[0], dos[1]].map(id => ({ id, kind: 'do', done: false, turn: 0 }))
       .concat([{ id: avs[0], kind: 'avoid', done: true, failed: false, turn: 0 }]);
@@ -698,8 +698,14 @@
     const enemies = st.units.filter(e => e.side !== u.side && e.str > 0 && !e.decoy);
     const z = zocMap(st, u.side, enemies);
     let n = 6 - st.nb[u.i].length; // 地圖邊緣算堵住
-    for (const nb of st.nb[u.i]) if (blockedForSide(st, u.side, nb, z) || !passableFor(u.type, st.tiles[nb])) n++;
-    return n;
+    let zocOnly = 0;
+    for (const nb of st.nb[u.i]) {
+      const o = realUnitAt(st, nb);
+      if ((o && o.side !== u.side) || !passableFor(u.type, st.tiles[nb])) n++;
+      else if (z[nb] && !(o && o.side === u.side)) zocOnly++;
+    }
+    // 只被控制區罩住的空格算半格：三面夾擊不會把敵人逼成死戰，要真的圍死才算
+    return n + Math.ceil(zocOnly / 2);
   }
   BF.surroundCount = surroundCount;
   function hasTraitNear(st, u, trait) {
@@ -732,8 +738,8 @@
     const rough = (defT.t === 'forest' || defT.t === 'swamp' || defT.t === 'mountain' || defT.feat === 'city');
     if (att.type === 'cav' && rough) mul('騎入險地', 0.7, 'a');
     const de = elevOf(st, fromIdx) - elevOf(st, def.i);
-    if (de > 0) add('居高臨下', 0.15, 'a');
-    if (de < 0) add('高陵勿向', ranged ? -0.1 : -0.2, 'a');
+    if (de > 0) add('居高臨下', 0.25, 'a');
+    if (de < 0) add('高陵勿向', ranged ? -0.15 : -0.3, 'a');
     if (isRiver(fromT)) add('自河中出擊', -0.3, 'a');
     if (att.noSup === 1) add('斷糧', -0.15, 'a'); else if (att.noSup >= 2) add('久斷糧', -0.3, 'a');
     if (att.fatigued) add('疲憊', -0.1, 'a');
@@ -748,9 +754,9 @@
     }
     if (opt.extraFlank) flank += opt.extraFlank;
     flank = Math.min(3, flank);
-    if (flank > 0) add(`夾擊 ×${flank}`, 0.12 * flank, 'a');
+    if (flank > 0) add(`夾擊 ×${flank}`, 0.2 * flank, 'a');
     const ambush = opt.ambush != null ? opt.ambush : !canSee(st, def.side, att);
-    if (ambush) add(weatherNow(st) === '霧' ? '霧中伏擊' : '伏擊', weatherNow(st) === '霧' ? 0.55 : 0.4, 'a');
+    if (ambush) add(weatherNow(st) === '霧' ? '霧中伏擊' : '伏擊', weatherNow(st) === '霧' ? 0.65 : 0.5, 'a');
     if (def.routed) add('擊其惰歸', 0.3, 'a');
     if (fxOn(st, att.side, 'chenhuo') && (def.noSup > 0 || def.morale < 50)) add('趁火打劫', 0.4, 'a');
     if (fxOn(st, att.side, 'qinwang') && def.general) add('擒賊擒王', 0.4, 'a');
@@ -776,7 +782,7 @@
     const aP = A.atk * strF(att) * moraleF(att) * aMul;
     const dP = Dd.def * strF(def) * moraleF(def) * dMul;
     const ratio = aP / Math.max(0.01, dP);
-    let dmgD = Math.max(2, Math.min(40, 12 * Math.pow(ratio, 0.9)));
+    let dmgD = Math.max(2, Math.min(40, 10 * Math.pow(ratio, 1.15) * (ranged ? 0.8 : 1)));
     // 反擊
     let dmgA = 0;
     if (!ranged && Dd.atk > 0) {
@@ -789,9 +795,11 @@
       if (def.routed) rMul *= 0.3;
       if (ambush) rMul *= 0.6;
       if (charge) rMul *= 0.8;
+      if (de < 0) rMul += 0.25;              // 守方站得高，反擊也重
+      rMul *= 1 + Math.max(0, td) * 0.5;      // 守方佔險地
       const rP = Dd.atk * strF(def) * moraleF(def) * Math.max(0.1, rMul);
       const aD = A.def * strF(att) * moraleF(att) * (1 + Math.max(0, terrainDef(st, fromIdx)) * 0.5) * (att.type === 'spear' && def.type === 'cav' ? 1.6 : 1);
-      dmgA = Math.max(1, Math.min(30, 8 * Math.pow(rP / Math.max(0.01, aD), 0.9)));
+      dmgA = Math.max(1, Math.min(32, 10 * Math.pow(rP / Math.max(0.01, aD), 1.15)));
     }
     return { ratio, dmgD, dmgA, mods, ranged, charge, ambush, flank, cornered, restStrike, surround: sc, elevDiff: de, inRiver: isRiver(defT), aMul, dMul };
   };
@@ -995,10 +1003,10 @@
     def.str -= dmgD; att.str -= dmgA;
     if (P) { st.stats.dealt += Math.min(dmgD, defStrBefore); st.stats.taken += dmgA; }
     else { st.stats.taken += Math.min(dmgD, defStrBefore); st.stats.dealt += dmgA; }
-    let mLoss = dmgD * 1.15 + (f.flank >= 2 ? 8 : 0) + (f.ambush ? 15 : 0) + (f.charge ? 10 : 0);
+    let mLoss = dmgD * 1.0 + (f.flank >= 2 ? 10 : 0) + (f.ambush ? 15 : 0) + (f.charge ? 10 : 0);
     if (fxOn(st, att.side, 'chenhuo') && (def.noSup > 0 || def.morale < 50)) mLoss *= 2;
     def.morale = Math.max(moraleFloor(st, def), def.morale - mLoss);
-    att.morale = Math.max(moraleFloor(st, att), att.morale - dmgA * 0.8 + (dmgD > dmgA * 1.5 ? 4 : 0));
+    att.morale = Math.max(moraleFloor(st, att), att.morale - dmgA * 1.0 + (dmgD > dmgA * 1.5 ? 4 : 0));
     att.morale = Math.min(100, att.morale);
     att.acted = true; att.mvUsed = 99; att.hidden = 0; att.andu = false; att.still = 0;
     att.foughtRound = st.turn; def.foughtRound = st.turn;
@@ -1092,10 +1100,21 @@
     if (!t.feat || t.owner === u.side || u.decoy) return;
     if (u.type === 'wagon') return;
     const prev = t.owner;
+    const isBase = t.feat === 'city' && st.bases[prev] === t.i;
+    // 大營要「守住一回合」才算攻破（攻城戰的城池例外：站進去就破）
+    if (isBase && !(st.scenario === 'siege' && prev === 1)) {
+      if (st.baseBreach && st.baseBreach.by === u.id) return;
+      st.baseBreach = { def: prev, by: u.id, turn: st.turn };
+      out.captured.push(t.i);
+      const nm = st.scenario === 'pass' && prev === 0 ? '關寨' : '大營';
+      logMsg(st, prev === 0 ? `敵軍衝進我方${nm}！在他下回合開始前把他打退、打潰或打掉，不然${nm}失守！` : `我軍衝進敵方${nm}！撐過敵人這一回合就攻破了！`, prev === 0 ? 'bad' : 'good');
+      if (BF.onBreach) BF.onBreach(st, prev);
+      return;
+    }
     t.owner = u.side;
     out.captured.push(t.i);
     const fname = t.big ? '大糧倉' : F[t.feat].name;
-    if (t.feat === 'city' && st.bases[prev] === t.i) {
+    if (isBase) {
       logMsg(st, `${sideName(u)}攻破${prev === 0 ? '我方' : '敵方'}${st.scenario === 'pass' && prev === 0 ? '關寨' : '大營'}！`, u.side === 0 ? 'good' : 'bad');
       // 調虎離山
       if (u.side === 0 && st.cityLeftTurn != null && st.turn - st.cityLeftTurn <= 3) ev(st, 'lure_city');
@@ -1320,9 +1339,30 @@
     logMsg(st, `敵軍援兵從${R.edge === 'top' ? '北' : R.edge === 'bottom' ? '南' : '東'}方殺到！`, 'bad');
   }
 
+  function resolveBreach(st, side) {
+    const b = st.baseBreach; if (!b) return;
+    const u = st.units.find(x => x.id === b.by);
+    const bi = st.bases[b.def];
+    const nm = st.scenario === 'pass' && b.def === 0 ? '關寨' : '大營';
+    if (!u || u.str <= 0 || u.i !== bi || u.routed) {
+      st.baseBreach = null;
+      logMsg(st, b.def === 0 ? `${nm}守住了，敵軍被趕出去！` : `我軍被趕出敵營，攻破失敗。`, b.def === 0 ? 'good' : 'bad');
+      return;
+    }
+    if (u.side !== side) return; // 等攻方自己的回合開始才結算
+    st.baseBreach = null;
+    st.tiles[bi].owner = u.side;
+    logMsg(st, `${sideName(u)}攻破${b.def === 0 ? '我方' : '敵方'}${nm}！`, u.side === 0 ? 'good' : 'bad');
+    if (u.side === 0 && st.cityLeftTurn != null && st.turn - st.cityLeftTurn <= 4) ev(st, 'lure_city');
+  }
+  BF.resolveBreach = resolveBreach;
+
   BF.beginSide = function (st, side) {
     st.side = side;
     st.deadThisTurn = [];
+    resolveBreach(st, side);
+    BF.checkVictory(st);
+    if (st.result) return;
     if (side === 1) reliefArrive(st);
     // 疑兵、隱身計時
     for (const u of st.units) {
@@ -1485,11 +1525,15 @@
     const r = st.result; if (!r) return 'D';
     let s = 0;
     if (r.winner === 0) s += 40; else if (r.winner === -1) s += 18;
-    s += BF.missionsDone(st) * 13;
+    const dos = (st.missions || []).filter(m => m.kind === 'do' && m.done).length;
+    const avoidOk = (st.missions || []).some(m => m.kind === 'avoid' && !m.failed);
+    s += dos * 15 + (avoidOk ? 6 : 0);
     s += BF.discipline(st) * 0.12;
     s += Math.min(8, Math.max(0, (st.will[0] - st.will[1]) * 0.1));
     if (r.winner === 0) s += Math.max(0, st.maxTurn - st.turn) * 0.5;
     s += (st.diff - 2) * 5;
+    // 沒用招只拿得到 B；只用一招最多 A；兩招都做到、別犯也守住才有 S
+    if (dos === 0) s = Math.min(s, 69); else if (dos === 1 || !avoidOk) s = Math.min(s, 84);
     if (s >= 85) return 'S'; if (s >= 70) return 'A'; if (s >= 55) return 'B'; if (s >= 40) return 'C'; return 'D';
   };
 })();
