@@ -132,11 +132,11 @@
     const pick = D.pick;
     $('modal-card').innerHTML = `
       <h2>廟算 · ${esc(sc.name)}</h2>
-      <p class="muted">「夫未戰而廟算勝者，得算多也。」——開戰前，先把五事算一遍。地圖編號 ${st.seed}</p>
+      <p class="muted">開戰前先把勝算算清楚，算得多的贏（孫子兵法·始計篇）。先把下面五件事看一遍。地圖編號 ${st.seed}</p>
       <p>${esc(sc.brief)}<br><span class="muted">${esc(sc.lesson)}（${esc(sc.ref)}）</span></p>
       <table class="five">
         <tr><th>道</th><td>兩軍軍心各 100。我軍 ${mine.length} 部，敵軍約 ${estimate(foes.length, rng)} 部。${extra}</td></tr>
-        <tr><th>天</th><td>${wx}<br><span class="muted">燥、風利火攻；雨天弓弱騎慢；霧天好埋伏。</span></td></tr>
+        <tr><th>天</th><td>${wx}<br><span class="muted">燥、風利火攻（像大家在怕的日子，適合出手）；雨天弓弱騎慢；霧天好埋伏。</span></td></tr>
         <tr><th>地</th><td>${esc(river)}。我方半邊險地 ${rough(half(0))} 格、敵方 ${rough(half(1))} 格。<span class="muted">金色虛線六角＝要地。</span></td></tr>
         <tr><th>將</th><td>${gens}<br>${foeGen}</td></tr>
         <tr><th>法</th><td>我軍：${esc(myComp)}<br>敵軍（斥候估計）：${esc(foeComp)}</td></tr>
@@ -210,9 +210,9 @@
     if (s !== st) return;
     const C = BF.CODEX[E.codex];
     const isNew = unlock(E.codex);
-    if (C) toast(E.msg, firstSentence(C.text), C.src, !E.good, E.codex, isNew);
+    if (C) toast(E.msg, firstSentence(C.plain), C.src, !E.good, E.codex, isNew);
   };
-  BF.onCard = function (s, id) { if (s !== st) return; const C = BF.CARDS[id]; const isNew = unlock(C.codex); const X = BF.CODEX[C.codex]; if (X) toast('用計：' + C.name, firstSentence(X.text), X.src, false, C.codex, isNew); };
+  BF.onCard = function (s, id) { if (s !== st) return; const C = BF.CARDS[id]; const isNew = unlock(C.codex); const X = BF.CODEX[C.codex]; if (X) toast('用計：' + C.name, firstSentence(X.plain), X.src, false, C.codex, isNew); };
   BF.onLog = function (s, text, kind) {
     if (s !== st) return;
     const p = document.createElement('p'); p.className = kind || ''; p.textContent = text;
@@ -232,12 +232,12 @@
     const c = save.codex[id];
     return `<div class="entry">
       <h2>${esc(C.title)}</h2><p class="src">${esc(C.src)}${c ? `　·　領悟 ${c.n} 次，首次 ${esc(c.first)}` : ''}</p>
-      <blockquote>${esc(C.text)}</blockquote>
-      <dl><dt>白話</dt><dd>${esc(C.plain)}</dd>
-      <dt>戰例</dt><dd>${esc(C.story)}</dd>
+      <blockquote>${esc(C.plain)}</blockquote>
+      <dl><dt>戰例</dt><dd>${esc(C.story)}</dd>
       <dt>投資對照</dt><dd class="invest">${esc(C.invest)}</dd>
       <dt>想一想</dt><dd>${esc(C.q)}</dd>
-      <dt>怎麼觸發</dt><dd class="muted">${esc(C.how)}</dd></dl></div>`;
+      <dt>怎麼觸發</dt><dd class="muted">${esc(C.how)}</dd></dl>
+      <details class="orig"><summary>看原文（想翻書時再看）</summary><p>${esc(C.text)}</p></details></div>`;
   }
   function openEntry(id) {
     if (!BF.CODEX[id]) return;
@@ -418,7 +418,9 @@
       const val = m.mul ? `×${m.v.toFixed(2).replace(/0$/, '')}` : `${m.v > 0 ? '+' : ''}${Math.round(m.v * 100)}%`;
       return `<li class="${good ? 'up' : 'down'}">${m.side === 'a' ? '攻' : '守'}・${esc(m.t)} ${val}</li>`;
     }).join('');
-    $('forecast').innerHTML = `<h4>預估戰果<small>${b.h !== u.i ? '先移動再出手' : '原地出手'}${f.ranged ? '・遠射無反擊' : ''}</small></h4>
+    const lamp = BF.lamp(f, e);
+    const lampTxt = { green: ['燈亮', '勝算夠，可以出手——像攤位亮燈就買滿。'], yellow: ['半亮', '勝算普通，想清楚有沒有更好的位置或幫手（夾擊、高地、等敵人斷糧）。'], red: ['沒亮燈', '勝算不夠，先別出手——像沒亮燈就買。'] }[lamp];
+    $('forecast').innerHTML = `<div class="lamp ${lamp}"><i></i><b>${lampTxt[0]}</b><span>${lampTxt[1]}</span></div><h4>預估戰果<small>${b.h !== u.i ? '先移動再出手' : '原地出手'}${f.ranged ? '・遠射無反擊' : ''}</small></h4>
       <div class="fc-big"><span>勝算比 <span class="odds ${cls}">${r.toFixed(2)}</span></span><span>${kill ? '<b style="color:#9ed67c">必殲</b>' : mayKill ? '<b style="color:#e9c35b">可能殲滅</b>' : rout ? '<b style="color:#e9c35b">可能潰退</b>' : ''}</span></div>
       <div class="fc-big"><span>敵損 <b>${lo(f.dmgD)}–${hi(f.dmgD)}</b> 人</span><span>我損 <b>${lo(f.dmgA)}–${hi(f.dmgA)}</b> 人</span></div>
       <ul class="mods">${mods || '<li>無特別加減</li>'}</ul>
@@ -760,6 +762,7 @@
         <div><b>${goods.length}</b><span>妙</span></div>
         <div><b>${bads.length}</b><span>忌</span></div>
       </div>
+      ${disciplineHTML()}
       <h3>這一場的關鍵一課</h3>
       <div class="lesson">${entryHTML(keyId, false)}</div>
       <h3>放到投資上</h3>
@@ -781,6 +784,31 @@
       </div>`;
     st._quiz = quiz;
   }
+  function disciplineHTML() {
+    const L = st.stats.lamps || { green: 0, yellow: 0, red: 0 };
+    const tot = L.green + L.yellow + L.red;
+    const missed = st.stats.missed || 0;
+    const pct = tot ? Math.round(L.green / tot * 100) : 0;
+    const fireGood = st.events.filter(e => e.id === 'weather_use').length, fireBad = st.events.filter(e => e.id === 'no_plan_fire').length;
+    let score = tot ? Math.round(pct - L.red * 8 - missed * 4) : 0;
+    score = Math.max(0, Math.min(100, score));
+    const tips = [];
+    if (L.red) tips.push(`沒亮燈硬上 ${L.red} 次（第 ${[...new Set(st.stats.redTurns || [])].join('、')} 回合）——就像標價還沒跌到你的線就買。`);
+    if (missed) tips.push(`燈亮卻沒出手 ${missed} 次（第 ${[...new Set(st.stats.missedTurns || [])].join('、')} 回合）——就像燈亮了卻猶豫沒買滿。有時是對的（怕被反包），但要說得出理由。`);
+    if (L.yellow > L.green) tips.push('半亮就出手比燈亮出手還多——先找幫手（夾擊）、高地，或等敵人斷糧，把半亮變成全亮再打。');
+    if (fireBad) tips.push(`火攻 ${fireBad} 次沒等到天乾（燥、風）——就像大家不怕的時候硬撿便宜。`);
+    if (fireGood) tips.push(`火攻 ${fireGood} 次等到了天時——就像等到大家在怕才出手。`);
+    if (!tips.length && tot) tips.push('每一次出手都是燈亮的時候，而且燈亮時沒有放過——這就是你的規矩：燈亮就買滿、沒亮不動。');
+    if (!tot) tips.push('這場沒有出手。不出手可以是對的，但要確定不是「燈亮了卻猶豫」。');
+    return `<h3>出手紀律 <small>對照你的規矩：燈亮就買滿、沒亮不動</small></h3>
+      <div class="lesson"><div class="stats-row" style="margin-top:0">
+        <div><b>${score}</b><span>紀律分（滿分 100）</span></div>
+        <div><b style="color:#9ed67c">${L.green}</b><span>燈亮才出手（勝算比 ≥ 1.3）</span></div>
+        <div><b style="color:#e9c35b">${L.yellow}</b><span>半亮就出手（0.9～1.3）</span></div>
+        <div><b style="color:#f08a7c">${L.red}</b><span>沒亮燈硬上（&lt; 0.9）</span></div>
+        <div><b>${missed}</b><span>燈很亮卻沒出手</span></div>
+      </div>${tips.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
+  }
   function makeQuiz(ids, counts) {
     const rng = Math.random;
     const qs = [];
@@ -791,7 +819,7 @@
       const ev = ids.find(id => BF.EVENTS[id].codex === c);
       const wrong = BF.shuffle(rng, all.filter(x => x !== c && BF.CODEX[x].cat !== 'ji')).slice(0, 2);
       const opts = BF.shuffle(rng, [c].concat(wrong));
-      qs.push({ q: `你這場「${BF.EVENTS[ev].msg}」——兵書上是哪一句？`, opts: opts.map(x => firstSentence(BF.CODEX[x].text)), ans: opts.indexOf(c), ref: c });
+      qs.push({ q: `你這場「${BF.EVENTS[ev].msg}」——兵書上講的是哪一個道理？`, opts: opts.map(x => firstSentence(BF.CODEX[x].plain)), ans: opts.indexOf(c), ref: c });
     }
     const jiIds = all.filter(x => BF.CODEX[x].cat === 'ji');
     const used = st.stats.cardsUsed.map(id => BF.CARDS[id].codex).filter(x => BF.CODEX[x] && BF.CODEX[x].cat === 'ji');
@@ -809,7 +837,7 @@
       if (box.dataset.done) return; box.dataset.done = 1;
       box.querySelectorAll('.opt').forEach((b, x) => { if (x === q.ans) b.classList.add('right'); else if (x === j) b.classList.add('wrong'); });
       const C = BF.CODEX[q.ref];
-      box.querySelector('.qa-msg').textContent = (j === q.ans ? '答對了。' : '答錯了——') + `出自${C.src}：「${C.text}」`;
+      box.querySelector('.qa-msg').textContent = (j === q.ans ? '答對了。' : '答錯了——') + `「${C.title}」，出自${C.src}：${C.plain}`;
       unlock(q.ref);
       return;
     }
@@ -838,7 +866,7 @@
     const ids = all.filter(x => BF.CODEX[x].cat === codexTab);
     $('codex-grid').innerHTML = ids.map(id => {
       const C = BF.CODEX[id]; const c = save.codex[id];
-      return `<button class="cx ${c ? '' : 'locked'}" data-entry="${id}">${c ? `<span class="cnt">×${c.n}</span>` : ''}<b>${esc(C.title)}</b><small>${esc(C.src)}</small>${c ? `<small>${esc(firstSentence(C.text))}</small>` : `<small>觸發：${esc(C.how)}</small>`}</button>`;
+      return `<button class="cx ${c ? '' : 'locked'}" data-entry="${id}">${c ? `<span class="cnt">×${c.n}</span>` : ''}<b>${esc(C.title)}</b><small>${esc(C.src)}</small>${c ? `<small>${esc(firstSentence(C.plain))}</small>` : `<small>觸發：${esc(C.how)}</small>`}</button>`;
     }).join('');
   }
   $('codex-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { codexTab = b.dataset.tab; renderCodex(); } });
@@ -912,6 +940,18 @@
       <div class="scroll"><table><tr><th>兵種</th><th>攻/守</th><th>移動</th><th>視野</th><th>特點</th></tr>${units}</table></div>
       <h3>地形</h3>
       <div class="scroll"><table><tr><th>地形</th><th>步數</th><th>守方</th><th>高度</th><th>備註</th></tr>${terr}<tr><td>城寨／村莊／糧倉</td><td>—</td><td>+60% / +15% / +10%</td><td>—</td><td>站上去就奪下；也是補給點</td></tr></table></div>
+      <h3>天氣（天時）</h3>
+      <p>上方一排是今天和接下來三回合的天氣，每局都不一樣，會影響打法：</p>
+      <ul>
+        <li><b>晴</b>：平常的日子。</li>
+        <li><b>燥</b>：火攻傷害 ×1.5。在園遊會，這就是「大家在怕的日子」——等到了才出手。</li>
+        <li><b>風</b>：火會多燒一圈。</li>
+        <li><b>雨</b>：弓手變弱、騎兵和輜重走得慢、不能放火。</li>
+        <li><b>霧</b>：大家都看不遠，埋伏的加成更大——敵人也可能就躲在旁邊。</li>
+      </ul>
+      <p>重點：天氣看得到未來三回合，跟你看得到「今天大盤跌了幾 %」一樣。會不會等天時，覆盤的「出手紀律」會告訴你。</p>
+      <h3>燈號（出手紀律）</h3>
+      <p>點部隊、滑過敵人，預估戰果上面有一盞燈：<b>綠＝燈亮</b>（勝算比 ≥ 1.3，或一擊就能殲滅）、<b>黃＝半亮</b>、<b>紅＝沒亮燈</b>。就像你的攤位燈號：燈亮就買滿、沒亮不動。打完會算你這場「沒亮燈硬上」幾次、「燈亮卻沒出手」幾次。</p>
       <h3>將領：智信仁勇嚴</h3>
       <ul>${Object.entries(BF.TRAITS).map(([k, v]) => `<li><b>${k}</b>：${esc(v)}</li>`).join('')}</ul>
       <h3>敵將：性格與五危</h3>

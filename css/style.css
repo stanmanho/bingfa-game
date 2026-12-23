@@ -204,3 +204,14 @@ textarea { width: 100%; min-height: 150px; font: inherit; font-size: 16px; backg
   .tb-btns .btn.sm { padding: 4px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } #banner { transition: none; } }
+
+.lamp { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 8px; align-items: center; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; font-size: 14px; }
+.lamp i { width: 16px; height: 16px; border-radius: 50%; display: block; }
+.lamp b { font-size: 17px; }
+.lamp span { grid-column: 1 / -1; color: var(--muted); }
+.lamp.green i { background: #6fd04a; box-shadow: 0 0 10px #6fd04a; } .lamp.green b { color: #9ed67c; }
+.lamp.yellow i { background: #e9c35b; box-shadow: 0 0 8px #e9c35b; } .lamp.yellow b { color: #e9c35b; }
+.lamp.red i { background: #e0453a; box-shadow: 0 0 8px #e0453a; } .lamp.red b { color: #f08a7c; }
+details.orig { margin-top: 10px; color: var(--muted); }
+details.orig summary { cursor: pointer; min-height: 32px; }
+details.orig p { font-size: 16px; color: #d8c9a8; }

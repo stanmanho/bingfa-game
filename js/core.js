@@ -779,6 +779,37 @@
     return { ratio, dmgD, dmgA, mods, ranged, charge, ambush, flank, cornered, restStrike, surround: sc, elevDiff: de, inRiver: isRiver(defT), aMul, dMul };
   };
 
+  // 燈號：綠＝勝算比 ≥ 1.3 或一擊可殲；黃＝0.9～1.3；紅＝< 0.9
+  BF.lamp = function (f, def) {
+    if (f.ratio >= 1.3 || f.dmgD * 0.85 >= def.str) return 'green';
+    if (f.ratio >= 0.9) return 'yellow';
+    return 'red';
+  };
+  // 回合結束時：還有沒出手、而且燈很亮（勝算比 ≥ 1.8、自己損失小）的機會
+  BF.countMissed = function (st) {
+    let n = 0;
+    const foes = BF.visibleEnemies(st, 0).filter(e => !e.decoy);
+    if (!foes.length) return 0;
+    for (const u of st.units) {
+      if (u.side !== 0 || u.str <= 0 || u.decoy || u.acted || u.type === 'wagon' || u.routed) continue;
+      const reach = u.mvUsed < unitMv(st, u) ? BF.reachable(st, u, foes) : { list: [u.i] };
+      let found = false;
+      for (const h of reach.list) {
+        if (h !== u.i && unitAt(st, h)) continue;
+        for (const e of foes) {
+          if (!BF.canAttackFrom(st, u, h, e)) continue;
+          const old = u.i; u.i = h;
+          const f = BF.forecast(st, u, e, h, { movedHexes: h === old ? u.movedHexes : u.movedHexes + dist(st, old, h), ambush: false });
+          u.i = old;
+          if (f.ratio >= 1.8 && f.dmgA < 8) { found = true; break; }
+        }
+        if (found) break;
+      }
+      if (found) n++;
+    }
+    return n;
+  };
+
   function routThreshold(st, u) {
     if (u.side === 1 && st.enemyGen) {
       if (st.enemyGen.weakness === '必死') return 10;
@@ -930,6 +961,10 @@
     if (P && (att.type === 'cav') && st.nb[def.i].some(n => { const o = realUnitAt(st, n); return o && o.side === 0 && (o.type === 'inf' || o.type === 'spear'); })) ev(st, 'zhengqi');
     if (P) {
       st.stats.attacks++;
+      const lamp = BF.lamp(f, def);
+      st.stats.lamps = st.stats.lamps || { green: 0, yellow: 0, red: 0 };
+      st.stats.lamps[lamp]++;
+      if (lamp === 'red') (st.stats.redTurns = st.stats.redTurns || []).push(st.turn);
       if (f.ratio < 0.7) { st.stats.badOdds++; ev(st, 'bad_odds'); if (st.deadThisTurn.length && st.lastLossTurn === st.turn) ev(st, 'revenge'); }
       if (f.ratio >= 1.8) { st.stats.goodOdds++; if (st.stats.goodOdds === 4) ev(st, 'good_odds'); }
     } else st.stats.enemyAttacks++;
@@ -1338,6 +1373,8 @@
       if (u.movedHexes === 0 && !u.acted) u.still++; else if (u.movedHexes > 0) u.still = 0;
     }
     if (side === 0) {
+      const missed = BF.countMissed(st);
+      if (missed) { st.stats.missed = (st.stats.missed || 0) + missed; (st.stats.missedTurns = st.stats.missedTurns || []).push(st.turn); }
       // 猶豫偵測
       const attackedThisTurn = st.log.some(l => l.turn === st.turn && l.kind === 'act');
       const seeEnemy = BF.visibleEnemies(st, 0).some(e => !e.decoy);
